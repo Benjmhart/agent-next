@@ -15,8 +15,9 @@ Where next jobs come from, cheapest first, each shown with its source and age:
   - the agent's chat (Claude Code): `NEXT:` lines it wrote when asked, else the "next" list of its last reply
   - asking it: a key sends "what's next?"; its answer comes back as NEXT: lines, read from its chat
 
-Needs agent-decide (https://github.com/Benjmhart/agent-decide) for machines, connectors and the keys: `decide` on PATH,
-or $AGENT_DECIDE naming its folder. Standard library only.
+agent-decide (https://github.com/Benjmhart/agent-decide) adds other machines and its connectors: `decide` on PATH, or
+$AGENT_DECIDE naming its folder. Without it, agent-next reaches this machine's herdr or tmux agents only. Standard
+library only.
 """
 import contextlib, fnmatch, glob, hashlib, json, os, re, shlex, socket, subprocess, sys, time
 
@@ -232,7 +233,49 @@ def decide_lib():
         import decide
         return decide
     except ImportError:
-        sys.exit("agent-next needs agent-decide: https://github.com/Benjmhart/agent-decide (decide on PATH, or $AGENT_DECIDE)")
+        return local_lib()
+
+
+NOTE = "agent-decide not found: this machine only (https://github.com/Benjmhart/agent-decide adds other machines)"
+
+
+def local_lib():
+    """decide's few calls agent-next uses, for this machine only: herdr's or tmux's own CLI sends and jumps."""
+    import curses, types
+
+    def submit(m, pane, text_, via="herdr", ms=None):
+        cmds = ([["herdr", "agent", "prompt", pane, text_]] if via == "herdr" else
+                [["tmux", "send-keys", "-t", pane, "-l", text_], ["tmux", "send-keys", "-t", pane, "Enter"]])
+        for c in cmds:
+            subprocess.run(c, check=True, capture_output=True, timeout=10)
+
+    def jump(m, pane, via="herdr"):
+        subprocess.run(["herdr", "agent", "focus", pane] if via == "herdr" else ["tmux", "select-pane", "-t", pane],
+                       capture_output=True, timeout=10)
+
+    def key(scr):
+        try:
+            c = scr.get_wch()
+        except curses.error:
+            return None
+        return {curses.KEY_UP: "up", curses.KEY_DOWN: "down", "\n": "enter", "\r": "enter", curses.KEY_ENTER: "enter",
+                "\x1b": "esc", "\x7f": "backspace", curses.KEY_BACKSPACE: "backspace"}.get(c, c)
+
+    def prompt(scr, label_):
+        (h, w), s = scr.getmaxyx(), ""
+        while True:
+            scr.addstr(h - 1, 0, (label_ + s)[-(w - 1):].ljust(w - 1))
+            c = key(scr)
+            if c in ("enter", "esc"):
+                return s.strip() if c == "enter" else ""
+            if c == "backspace":
+                s = s[:-1]
+            elif isinstance(c, str) and len(c) == 1 and c.isprintable():
+                s += c
+
+    print(NOTE, file=sys.stderr)
+    return types.SimpleNamespace(machines=lambda: {"": (HOST, None)}, submit=submit, jump=jump, key=key, prompt=prompt,
+                                 curses=curses, note=NOTE)
 
 
 def sources():
@@ -343,6 +386,8 @@ def tui(scr, dl):
     data, log, sel, top = {"rows": None, "off": [], "ms": {}}, [], 0, 0
     hide = skipped()
     lock = threading.Lock()
+    if getattr(dl, "note", None):
+        log.append(dl.note)
 
     def load():
         ms, ags, repos, off = collect(dl)

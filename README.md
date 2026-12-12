@@ -71,8 +71,9 @@ agent. `agent-next json` prints the raw data.
 agent-next runs no model and keeps no daemon. Each time it loads, it pipes its own file over ssh to every machine
 (`python3 - probe`), so nothing has to be installed there but Python 3. On each machine it lists the agents (herdr's,
 and any tmux pane running claude, codex, pi, gemini or opencode), reads their repos' files and their Claude Code
-transcripts, and runs your commands. The machine list, prompts, jumps and keys come from agent-decide's `decide.py`
-and its connectors, so a prompt lands the same way decide's do: submitted, not left in the input box.
+transcripts, and runs your commands. With agent-decide installed, the machine list, prompts, jumps and keys come from
+its `decide.py` and its connectors, so a prompt lands the same way decide's do: submitted, not left in the input box.
+Without it, agent-next covers this machine only and sends prompts and jumps through herdr's or tmux's own CLI.
 
 ## Install
 
@@ -80,16 +81,8 @@ and its connectors, so a prompt lands the same way decide's do: submitted, not l
 git clone https://github.com/Benjmhart/agent-next && ln -s "$PWD/agent-next/agent_next.py" ~/.local/bin/agent-next
 ```
 
-It needs [agent-decide](https://github.com/Benjmhart/agent-decide) installed: `decide` on your PATH, or
-`$AGENT_DECIDE` set to its folder. Standard library Python 3. `python3 test_agent_next.py` runs the tests. MIT.
+[agent-decide](https://github.com/Benjmhart/agent-decide) is optional: it adds other machines (`decide` on your PATH,
+or `$AGENT_DECIDE` set to its folder). Standard library Python 3. `python3 test_agent_next.py` runs the tests. MIT.
 
-## More tools
-
-- [agent-decide](https://github.com/Benjmhart/agent-decide): every agent's decisions and errands for you, answered from one screen
-- [herdr-queues](https://github.com/Benjmhart/herdr-queues): the sidebar and popup that sort every agent into what needs you now
-- [herdr-inandout](https://github.com/Benjmhart/herdr-inandout): back and forward through the herdr workspaces you visited, like a browser
-- [herdr-machine-icons](https://github.com/Benjmhart/herdr-machine-icons): one icon per pane for the machine it runs on
-- [agent-upgrade](https://github.com/Benjmhart/agent-upgrade): restarts your Claude Code agents onto a new version without losing work
-- [agent-refresh](https://github.com/Benjmhart/agent-refresh): an agent low on context saves its handoff, gets a fresh context, and carries on
-- [point-here](https://github.com/Benjmhart/point-here): Claude in Chrome points at what you must click, instead of describing it
-- [browser-steering](https://github.com/Benjmhart/browser-steering): your agent drives a browser faster, more accurately and on far fewer tokens
+Related: [agent-decide](https://github.com/Benjmhart/agent-decide), [herdr-queues](https://github.com/Benjmhart/herdr-queues),
+[agent-upgrade](https://github.com/Benjmhart/agent-upgrade), [agent-refresh](https://github.com/Benjmhart/agent-refresh).

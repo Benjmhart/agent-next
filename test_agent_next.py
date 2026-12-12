@@ -53,7 +53,7 @@ assert "      - shared one" in n.text(ags, repos, ["far"]) and "not reached: far
 # a probe on a machine with a fake herdr: its agent, its repo's command, HANDOFF.md
 bin_ = tempfile.mkdtemp(); repo = tempfile.mkdtemp(); os.system(f"git -C {repo} init -q")
 open(os.path.join(repo, "HANDOFF.md"), "w").write("## Next\n- from the handoff\n")
-open(os.path.join(bin_, "herdr"), "w").write("#!/bin/sh\ncase \"$2\" in list) case $1 in agent) echo '" + json.dumps(
+open(os.path.join(bin_, "herdr"), "w").write(f"#!/bin/sh\necho \"$*\" >> {bin_}/calls\n" "case \"$2\" in list) case $1 in agent) echo '" + json.dumps(
     {"result": {"agents": [{"pane_id": "w1:p1", "agent": "claude", "agent_status": "idle", "workspace_id": "w1", "cwd": repo}]}}) +
     "';; workspace) echo '{\"result\": {\"workspaces\": [{\"workspace_id\": \"w1\", \"label\": \"proj\"}]}}';; esac;; esac\n")
 os.chmod(os.path.join(bin_, "herdr"), 0o755); os.environ["PATH"] = bin_ + ":" + os.environ["PATH"]
@@ -62,4 +62,10 @@ g = n.probe([(os.path.basename(repo), "printf 'issue 1\\nissue 2\\n'"), ("other*
 assert a["pane"] == "w1:p1" and a["workspace"] == "proj" and a["repo"] == os.path.basename(repo), a
 (srcs,) = g["repos"].values()
 assert [(s["source"], s["jobs"]) for s in srcs] == [("printf", ["issue 1", "issue 2"]), ("HANDOFF.md", ["from the handoff"])], srcs
+
+# without agent-decide: this machine only, prompts sent through herdr's own CLI
+dl = n.decide_lib()
+assert dl.machines() == {"": (n.HOST, None)} and dl.note
+dl.submit("", "w1:p1", "hi there", "herdr")
+assert "agent prompt w1:p1 hi there" in open(os.path.join(bin_, "calls")).read()
 print("ok")
