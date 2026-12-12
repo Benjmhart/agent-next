@@ -8,7 +8,7 @@ import agent_next as n
 # HANDOFF.md: the list under the first heading saying "next", wrapped items joined, inline "1) a 2) b" too
 assert n.next_section("# Handoff\n## Done\n- old\n## Next steps\n- **write** the parser\n  and its test\n- ship it\n## Lessons\n- x\n") == \
     ["write the parser and its test", "ship it"]
-assert n.next_section("**NEXT (12-07)**: 1) carbon checkout 2) micro, Ben's\n") == ["carbon checkout", "micro, Ben's"]
+assert n.next_section("**NEXT (12-07)**: 1) laptop checkout 2) server, deploy\n") == ["laptop checkout", "server, deploy"]
 assert n.next_section("Nothing next here, in prose.\n- a list without a heading\n") == []
 assert n.next_section("### Next\n1. one\n2. two\n\nA closing paragraph.\n- after it\n") == ["one", "two"]
 

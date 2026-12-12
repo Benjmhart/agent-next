@@ -26,11 +26,11 @@ STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5"]
 MAX = 6            # jobs kept per source
 STALE = 12 * 3600  # an agent whose own list is older than this is asked by A
-ASK = ("[agent-next] Ben is collecting every agent's next jobs. Reply with yours, most important first, one per line, "
+ASK = ("[agent-next] The user is collecting every agent's next jobs. Reply with yours, most important first, one per line, "
        "each line starting with `NEXT: ` (at most 6; put the task or story id first when there is one). Only list "
        "them: don't start on any. Then end your turn.")
-GO = "[agent-next] Ben: go ahead with this next: {}"
-MSG = "[agent-next] Ben: {}"
+GO = "[agent-next] The user: go ahead with this next: {}"
+MSG = "[agent-next] The user: {}"
 AGENTS = ("claude", "codex", "pi", "gemini", "opencode")
 
 
