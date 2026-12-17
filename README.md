@@ -7,6 +7,10 @@ It belongs with [agent-decide](https://github.com/Benjmhart/agent-decide), which
 for the decisions agents need from you, and `errands` for what only you can do at a machine. agent-next covers the
 third question: what each agent does next.
 
+![Demo: g starts an agent's next job, m sends it a note, s skips a job, j jumps to the agent](docs/demo.gif)
+
+(Made-up agents on two made-up machines: `vhs docs/demo.tape` records it again.)
+
 ```
 api-server  (desk)
   sprint-status, 4h
