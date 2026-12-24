@@ -232,14 +232,14 @@ def decide_lib():
     try:
         import decide
         return decide
-    except ImportError:
-        return local_lib()
+    except ImportError as x:
+        return local_lib(f" ({x})" if d else "")
 
 
 NOTE = "agent-decide not found: this machine only (https://github.com/Benjmhart/agent-decide adds other machines)"
 
 
-def local_lib():
+def local_lib(why=""):
     """decide's few calls agent-next uses, for this machine only: herdr's or tmux's own CLI sends and jumps."""
     import curses, types
 
@@ -250,14 +250,33 @@ def local_lib():
             subprocess.run(c, check=True, capture_output=True, timeout=10)
 
     def jump(m, pane, via="herdr"):
-        subprocess.run(["herdr", "agent", "focus", pane] if via == "herdr" else ["tmux", "select-pane", "-t", pane],
-                       capture_output=True, timeout=10)
+        """None once shown, else the error (as decide's jump does)."""
+        for c in ([["herdr", "agent", "focus", pane]] if via == "herdr" else
+                  [["tmux", "switch-client", "-t", pane], ["tmux", "select-window", "-t", pane], ["tmux", "select-pane", "-t", pane]]):
+            p = subprocess.run(c, capture_output=True, text=True, timeout=10)
+            if p.returncode and not (c[1] == "switch-client" and "no current client" in p.stderr):
+                return f"not shown: {(p.stderr or p.stdout).strip() or p.returncode}"
 
-    def key(scr):
+    def key(scr, paste=False):
+        """As decide's key: a paste (keys already queued behind this one) is never keys; dropped, or with paste=True
+        all of it as text, newlines as spaces."""
         try:
             c = scr.get_wch()
         except curses.error:
             return None
+        if isinstance(c, str) and c != "\x1b":
+            got, quiet = "", False
+            scr.timeout(30)
+            try:
+                while True:
+                    n = scr.get_wch()
+                    got += n if isinstance(n, str) else ""
+            except curses.error:
+                quiet = not got
+            finally:
+                scr.timeout(1000)
+            if not quiet:
+                return re.sub(r"[\r\n\t]+", " ", c + got) if paste else None
         return {curses.KEY_UP: "up", curses.KEY_DOWN: "down", "\n": "enter", "\r": "enter", curses.KEY_ENTER: "enter",
                 "\x1b": "esc", "\x7f": "backspace", curses.KEY_BACKSPACE: "backspace"}.get(c, c)
 
@@ -265,17 +284,17 @@ def local_lib():
         (h, w), s = scr.getmaxyx(), ""
         while True:
             scr.addstr(h - 1, 0, (label_ + s)[-(w - 1):].ljust(w - 1))
-            c = key(scr)
+            c = key(scr, paste=True)
             if c in ("enter", "esc"):
                 return s.strip() if c == "enter" else ""
             if c == "backspace":
                 s = s[:-1]
-            elif isinstance(c, str) and len(c) == 1 and c.isprintable():
+            elif isinstance(c, str) and c not in ("up", "down") and c.isprintable():
                 s += c
 
-    print(NOTE, file=sys.stderr)
+    print(NOTE + why, file=sys.stderr)
     return types.SimpleNamespace(machines=lambda: {"": (HOST, None)}, submit=submit, jump=jump, key=key, prompt=prompt,
-                                 curses=curses, note=NOTE)
+                                 curses=curses, note=NOTE + why)
 
 
 def sources():

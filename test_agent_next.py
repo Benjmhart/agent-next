@@ -68,4 +68,20 @@ dl = n.decide_lib()
 assert dl.machines() == {"": (n.HOST, None)} and dl.note
 dl.submit("", "w1:p1", "hi there", "herdr")
 assert "agent prompt w1:p1 hi there" in open(os.path.join(bin_, "calls")).read()
+
+
+class Scr:   # keys already queued; None (or running out) is a quiet moment: get_wch raises, as at curses' timeout
+    def __init__(s, keys): s.keys = list(keys)
+    def get_wch(s):
+        k = s.keys.pop(0) if s.keys else None
+        if k is None: raise dl.curses.error
+        return k
+    def timeout(s, ms): pass
+    def getmaxyx(s): return 5, 80
+    def addstr(s, *a): pass
+
+
+assert dl.key(Scr("s")) == "s"                                   # one key typed: a key
+assert dl.key(Scr("gas")) is None                                # a paste on the main screen presses nothing
+assert dl.prompt(Scr([*"fix it\nand a test", None, "\n"]), "> ") == "fix it and a test"   # a pasted line is text, newline a space
 print("ok")
