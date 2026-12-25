@@ -356,8 +356,28 @@ def skipped():
         return set()
 
 
-def skip_key(repo, job):
-    return hashlib.sha1(f"{repo}\n{job}".encode()).hexdigest()[:16]
+def skip_key(m, repo, job):
+    return hashlib.sha1(f"{m}\n{repo}\n{job}".encode()).hexdigest()[:16]
+
+
+def hidden(hide, m, repo, job):
+    """Skipped on machine m; a key from before keys named the machine (repo and job only) still hides its job."""
+    return skip_key(m, repo, job) in hide or hashlib.sha1(f"{repo}\n{job}".encode()).hexdigest()[:16] in hide
+
+
+def changed(dl, a, ms, idle=False):
+    """Why a's pane is no longer the agent listed (another agent, gone, or with idle=True no longer idle or done),
+    None when it still is: listed again from its connector, or here from herdr or tmux."""
+    if hasattr(dl, "connect"):
+        now = [(x.get("agent"), x.get("name") or x["id"], x.get("state") or "unknown")
+               for x in json.loads(dl.connect(a["m"], ms, a["via"], "agents")) if x.get("id") == a["pane"]]
+    else:
+        now = [(x["agent"], x["workspace"], x["status"]) for x in local_agents() if x["pane"] == a["pane"] and x["via"] == a["via"]]
+    if not now or now[0][:2] != (a.get("agent"), a.get("workspace")):
+        return "not sent: its pane changed since the list (r reloads)"
+    if idle and now[0][2] not in ("idle", "done"):
+        return f"not sent: {now[0][2]} now"
+    return None
 
 
 def rows(agents, repos, hide=frozenset()):
@@ -369,14 +389,14 @@ def rows(agents, repos, hide=frozenset()):
     for (m, top), ags in sorted(groups.items(), key=lambda g: (g[0][0] != "", g[1][0]["repo"])):
         out.append(("repo", f"{ags[0]['repo']}  ({ags[0]['host']})"))
         for s in repos.get((m, top), []):
-            js = [j for j in s["jobs"] if skip_key(ags[0]["repo"], j) not in hide]
+            js = [j for j in s["jobs"] if not hidden(hide, m, ags[0]["repo"], j)]
             if js or "failed" in s["source"]:
                 out.append(("src", f"{s['source']}, {ago(s['at'])}"))
-                out += [("job", j, ags, skip_key(ags[0]["repo"], j)) for j in js]
+                out += [("job", j, ags, skip_key(m, ags[0]["repo"], j)) for j in js]
         for a in ags:
             c = a.get("chat") or {}
             out.append(("agent", label(a) + (f"  · {c['source']} {ago(c['at'])}" if c.get("jobs") else "  · no list"), [a]))
-            out += [("job", j, [a], skip_key(a["repo"], j)) for j in c.get("jobs", []) if skip_key(a["repo"], j) not in hide]
+            out += [("job", j, [a], skip_key(m, a["repo"], j)) for j in c.get("jobs", []) if not hidden(hide, m, a["repo"], j)]
     return out
 
 
@@ -423,7 +443,10 @@ def tui(scr, dl):
                 log.append(f"{what}: {r}")
         threading.Thread(target=go, daemon=True).start()
 
-    def send(a, text_):
+    def send(a, text_, idle=False):
+        why = changed(dl, a, data["ms"], idle)
+        if why:
+            return why
         dl.submit(a["m"], a["pane"], text_, a["via"], data["ms"])
         return "sent"
 
@@ -510,7 +533,7 @@ def tui(scr, dl):
         elif c == "A":
             ags = [a for a in data["agents"] if stale(a) and a.get("status") in ("idle", "done")]
             for a in ags:
-                bg(f"asked {label(a).split(' · ')[0]}", lambda a=a: send(a, ASK))
+                bg(f"asked {label(a).split(' · ')[0]}", lambda a=a: send(a, ASK, idle=True))
             log.append(f"asking {len(ags)} idle agents with no recent list; r reloads their answers")
 
 

@@ -63,7 +63,7 @@ agent-next checks the cheapest sources first:
 | `g` / Enter | on a job: tells the agent to start it now ("go ahead with this next: …"). When several agents share the repo, it asks which one |
 | `m` | sends the agent a message you type |
 | `j` | jumps to the agent's pane |
-| `s` | skips a job: it stays hidden until its text changes |
+| `s` | skips a job on that machine: it stays hidden until its text changes |
 | `a` / `A` | asks this agent / every idle agent with no recent answer |
 | `r` | reloads |
 

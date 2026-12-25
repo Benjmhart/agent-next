@@ -46,7 +46,11 @@ repos = {("", "/w/repo"): [{"source": "HANDOFF.md", "at": now, "jobs": ["shared 
 rs = n.rows(ags, repos)
 assert [r[0] for r in rs] == ["repo", "src", "job", "job", "agent", "job", "agent"], rs
 assert rs[2][2] == ags and rs[5][2] == [ags[0]] and "[A] repo" in rs[4][1] and "no list" in rs[6][1]
-assert [r[1] for r in n.rows(ags, repos, {n.skip_key("repo", "shared one")}) if r[0] == "job"] == ["shared two", "mine"]
+assert [r[1] for r in n.rows(ags, repos, {n.skip_key("", "repo", "shared one")}) if r[0] == "job"] == ["shared two", "mine"]
+far = [dict(ags[0], m="far")]; far_repos = {("far", "/w/repo"): repos[("", "/w/repo")]}   # the same repo and job, another machine
+assert "shared one" in [r[1] for r in n.rows(far, far_repos, {n.skip_key("", "repo", "shared one")})]
+old = {n.hashlib.sha1(b"repo\nshared one").hexdigest()[:16]}   # a skip saved before keys named the machine
+assert "shared one" not in [r[1] for r in n.rows(ags, repos, old)]
 assert not n.stale(ags[0]) and n.stale(ags[1]) and n.stale(dict(ags[0], chat=dict(ags[0]["chat"], at=now - n.STALE - 1)))
 assert "      - shared one" in n.text(ags, repos, ["far"]) and "not reached: far" in n.text(ags, repos, ["far"])
 
@@ -68,6 +72,13 @@ dl = n.decide_lib()
 assert dl.machines() == {"": (n.HOST, None)} and dl.note
 dl.submit("", "w1:p1", "hi there", "herdr")
 assert "agent prompt w1:p1 hi there" in open(os.path.join(bin_, "calls")).read()
+
+# before a send, the pane is listed again: still that agent (and for A still idle), else not sent
+assert n.changed(dl, a, {}, idle=True) is None
+assert n.changed(dl, dict(a, workspace="other"), {}) and n.changed(dl, dict(a, pane="w1:p9"), {})
+class Lib:   # agent-decide's connect: the connector's agents on machine m
+    connect = staticmethod(lambda m, ms, via, *args: json.dumps([{"id": "w1:p1", "name": "proj", "agent": "claude", "state": "working"}]))
+assert n.changed(Lib, dict(a, m=""), {}) is None and "working" in n.changed(Lib, dict(a, m=""), {}, idle=True)
 
 
 class Scr:   # keys already queued; None (or running out) is a quiet moment: get_wch raises, as at curses' timeout
